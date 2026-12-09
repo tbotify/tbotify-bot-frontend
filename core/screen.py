@@ -1,3 +1,4 @@
+import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
 from typing import ClassVar
@@ -8,7 +9,7 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters.callback_data import CallbackData
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State
-from aiogram.types import InlineKeyboardMarkup, Message
+from aiogram.types import InlineKeyboardMarkup, Message, InputMediaPhoto
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 
@@ -26,12 +27,23 @@ def btn(
     return title, Nav(to=to, arg=arg), style
 
 
-# Обновляем сборщик kb
-def kb(*rows: list[tuple[str, Nav, ButtonStyle | str | None]]) -> InlineKeyboardMarkup:
+def link_btn(
+    title: str,
+    url: str,
+    style: ButtonStyle | str | None = None,
+) -> tuple[str, str, ButtonStyle | str | None]:
+    """Кнопка-ссылка (открывает url, а не переходит на экран)."""
+    return title, url, style
+
+
+def kb(*rows: list[tuple[str, Nav | str, ButtonStyle | str | None]]) -> InlineKeyboardMarkup:
     b = InlineKeyboardBuilder()
     for row in rows:
         for title, cb, style in row:
-            b.button(text=title, callback_data=cb, style=style)
+            if isinstance(cb, str):
+                b.button(text=title, url=cb, style=style)
+            else:
+                b.button(text=title, callback_data=cb, style=style)
     b.adjust(*[len(r) for r in rows])
     return b.as_markup()
 
@@ -40,6 +52,7 @@ def kb(*rows: list[tuple[str, Nav, ButtonStyle | str | None]]) -> InlineKeyboard
 class View:
     text: str
     markup: InlineKeyboardMarkup | None = None
+    photo: str | None = None
 
     def with_notice(self, notice: str) -> "View":
         return replace(self, text=f"{notice}\n\n{self.text}")
@@ -67,14 +80,44 @@ class Ctx:
     arg: str = ""
 
     async def show(self, view: View) -> None:
+        if view.photo:
+            try:
+                await self.bot.edit_message_media(
+                    InputMediaPhoto(media=view.photo, caption=view.text),
+                    chat_id=self.chat_id, message_id=self.message_id,
+                    reply_markup=view.markup,
+                )
+                return
+            except TelegramBadRequest as e:
+                if "message is not modified" in str(e):
+                    return
+                # битая ссылка, слишком длинная подпись и т.п.: показываем без картинки
+                logging.warning("Фото %s не показано: %s", view.photo, e)
+
         try:
             await self.bot.edit_message_text(
                 view.text, chat_id=self.chat_id, message_id=self.message_id,
                 reply_markup=view.markup,
             )
         except TelegramBadRequest as e:
-            if "message is not modified" not in str(e):
-                raise
+            err = str(e)
+            if "message is not modified" in err:
+                return
+            if "there is no text in the message to edit" in err:
+                await self._replace_with_text(view)
+                return
+            logging.error("Не удалось отправить текст: %r", view.text)
+            raise
+
+    async def _replace_with_text(self, view: View) -> None:
+        """Фото нельзя превратить обратно в текст, поэтому удаляем и отправляем заново."""
+        try:
+            await self.bot.delete_message(self.chat_id, self.message_id)
+        except TelegramBadRequest:
+            pass
+        sent = await self.bot.send_message(self.chat_id, view.text, reply_markup=view.markup)
+        self.message_id = sent.message_id
+        await self.state.update_data(menu_msg_id=sent.message_id)
 
 
 class Screen(ABC):

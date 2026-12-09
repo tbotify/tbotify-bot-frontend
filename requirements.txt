@@ -1,5 +1,9 @@
 aiogram>=3.13,<4.0
 redis>=5.0            # RedisStorage для FSM, дедупликация событий
 aiokafka>=0.11        # консьюмер событий заказов
-httpx>=0.27           # запросы к бэкенду на Go
-python-dotenv>=1.0    # токен и настройки из .env
+httpx>=0.27           # запросы к бэкенду на Gopython-dotenv>=1.0    # токен и настройки из .env
+python-dotenv
+grpcio
+protobuf
+dishka
+grpcio-tools

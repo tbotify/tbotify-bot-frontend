@@ -1,0 +1,28 @@
+from enum import StrEnum
+
+
+class Emoji(StrEnum):
+    WAVE = "👋"
+    LOUDSPEAKER = "📢"
+    POINT_DOWN = "👇"
+    WARNING = "⚠️"
+    CHECK = "✅"
+    CROSS = "❌"
+    BACK = "◀️"
+    SETTINGS = "⚙️"
+    USER = "👤"
+    CART = "🛒"
+    PACKAGE = "📦"
+    CARD = "💳"
+    MONEY = "💰"
+    GIFT = "🎁"
+    STAR = "⭐"
+    FIRE = "🔥"
+    HEART = "❤️"
+    LOCK = "🔒"
+    KEY = "🔑"
+    MAIL = "✉️"
+    CHAT = "💬"
+    FAQ = "❓"
+    TIMER = "⏳"
+    LINK = "🔗"

@@ -10,6 +10,11 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+    networks:
+      - default
+      - tbotify-bot-api
+    volumes:
+      - ./certs:/app/certs:ro
 
   redis:
     image: redis:7-alpine
@@ -26,3 +31,7 @@ services:
 
 volumes:
   redis_data:
+
+networks:
+  tbotify-bot-api:
+    external: true
